@@ -1,0 +1,100 @@
+import pg from 'pg'
+
+import { config } from './config.js'
+
+const { Pool } = pg
+
+export const pool = new Pool({ connectionString: config.databaseUrl })
+
+export interface PickedSubmission {
+  id: number
+  problem_id: number
+  language: string
+  code: string
+  assignment_id: number | null
+  contest_id: number | null
+}
+
+export interface TestCase {
+  id: number
+  input: string
+  expected_output: string
+}
+
+export interface ProblemLimits {
+  time_limit: number
+  memory_limit: number
+}
+
+/**
+ * 原子地取出指定数量的待判提交并标记为 judging。
+ * FOR UPDATE SKIP LOCKED 保证多 worker 并发时不重复处理。
+ */
+export async function pickPendingSubmissions(limit: number): Promise<PickedSubmission[]> {
+  const res = await pool.query(
+    `WITH picked AS (
+       SELECT id FROM submissions
+       WHERE status = 'pending'
+       ORDER BY id ASC
+       LIMIT $1
+       FOR UPDATE SKIP LOCKED
+     )
+     UPDATE submissions s
+     SET status = 'judging'
+     FROM picked
+     WHERE s.id = picked.id
+     RETURNING s.id, s.problem_id, s.language, s.code, s.assignment_id, s.contest_id`,
+    [limit]
+  )
+  return res.rows as PickedSubmission[]
+}
+
+export async function getProblemLimits(problemId: number): Promise<ProblemLimits | null> {
+  const res = await pool.query(
+    'SELECT time_limit, memory_limit FROM problems WHERE id = $1',
+    [problemId]
+  )
+  return res.rows[0] ?? null
+}
+
+export async function getTestCases(problemId: number): Promise<TestCase[]> {
+  const res = await pool.query(
+    'SELECT id, input, expected_output FROM test_cases WHERE problem_id = $1 ORDER BY sort_order ASC',
+    [problemId]
+  )
+  return res.rows as TestCase[]
+}
+
+export async function finishSubmission(
+  submissionId: number,
+  result: {
+    status: string
+    score: number
+    timeUsed: number
+    memoryUsed: number
+    judgeDetail: unknown
+  }
+): Promise<void> {
+  await pool.query(
+    `UPDATE submissions
+     SET status = $2, score = $3, time_used = $4, memory_used = $5, judge_detail = $6
+     WHERE id = $1`,
+    [
+      submissionId,
+      result.status,
+      result.score,
+      result.timeUsed,
+      result.memoryUsed,
+      JSON.stringify(result.judgeDetail)
+    ]
+  )
+}
+
+export async function markFailed(submissionId: number, reason: string): Promise<void> {
+  await pool.query(
+    `UPDATE submissions
+     SET status = 'runtime_error', score = 0, judge_detail = $2::jsonb
+     WHERE id = $1`,
+    [submissionId, JSON.stringify([{ status: 'judge_error', detail: reason }])]
+  )
+}

@@ -1,0 +1,29 @@
+export interface LanguageDef {
+  /** 使用哪个判题镜像 */
+  image: string
+  /** 源文件名 */
+  file: string
+  /** 编译命令（在挂载到 /sandbox 的工作目录执行）；null 表示无需编译 */
+  compileCmd: string | null
+  /** 运行命令（在 /sandbox 执行） */
+  runCmd: string
+}
+
+export const languages: Record<string, LanguageDef> = {
+  cpp: {
+    image: 'hicodi-judge',
+    file: 'main.cpp',
+    compileCmd: 'g++ -O2 -std=c++17 -o main main.cpp',
+    runCmd: './main'
+  },
+  python: {
+    image: 'hicodi-judge',
+    file: 'main.py',
+    compileCmd: null,
+    runCmd: 'python3 main.py'
+  }
+}
+
+export function getLanguage(lang: string): LanguageDef | undefined {
+  return languages[lang]
+}

@@ -1,5 +1,6 @@
 import { config } from './config.js'
 import {
+  addWrongFavorite,
   finishSubmission,
   getProblemLimits,
   getTestCases,
@@ -28,6 +29,9 @@ async function processSubmission(picked: PickedSubmission): Promise<void> {
     testCases
   })
   await finishSubmission(picked.id, result)
+  if (result.status !== 'accepted') {
+    await addWrongFavorite(picked.user_id, picked.problem_id)
+  }
 }
 
 async function mainLoop(): Promise<void> {

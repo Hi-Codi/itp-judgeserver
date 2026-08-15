@@ -8,6 +8,7 @@ export const pool = new Pool({ connectionString: config.databaseUrl })
 
 export interface PickedSubmission {
   id: number
+  user_id: number
   problem_id: number
   language: string
   code: string
@@ -43,7 +44,7 @@ export async function pickPendingSubmissions(limit: number): Promise<PickedSubmi
      SET status = 'judging'
      FROM picked
      WHERE s.id = picked.id
-     RETURNING s.id, s.problem_id, s.language, s.code, s.assignment_id, s.contest_id`,
+     RETURNING s.id, s.user_id, s.problem_id, s.language, s.code, s.assignment_id, s.contest_id`,
     [limit]
   )
   return res.rows as PickedSubmission[]
@@ -87,6 +88,18 @@ export async function finishSubmission(
       result.memoryUsed,
       JSON.stringify(result.judgeDetail)
     ]
+  )
+}
+
+// 错题自动收录：评测失败（非 accepted）时写入 favorites(kind='wrong')，去重
+export async function addWrongFavorite(userId: number, problemId: number): Promise<void> {
+  await pool.query(
+    `INSERT INTO favorites (user_id, problem_id, kind)
+     SELECT $1, $2, 'wrong'
+     WHERE NOT EXISTS (
+       SELECT 1 FROM favorites WHERE user_id = $1 AND problem_id = $2 AND kind = 'wrong'
+     )`,
+    [userId, problemId]
   )
 }
 

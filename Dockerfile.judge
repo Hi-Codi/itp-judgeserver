@@ -8,6 +8,9 @@ RUN printf 'Types: deb\nURIs: http://mirrors.aliyun.com/debian\nSuites: bookworm
 RUN apt-get update && apt-get install -y --no-install-recommends \
     g++ \
     python3 \
+    openjdk-17-jdk-headless \
+    golang \
+    time \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /sandbox

@@ -33,6 +33,18 @@ export const languages: Record<string, LanguageDef> = {
     file: 'main.go',
     compileCmd: 'go build -o main main.go',
     runCmd: './main'
+  },
+  rust: {
+    image: 'hicodi-judge',
+    file: 'main.rs',
+    compileCmd: 'rustc -O -o main main.rs',
+    runCmd: './main'
+  },
+  pascal: {
+    image: 'hicodi-judge',
+    file: 'main.pas',
+    compileCmd: 'fpc -O2 main.pas -omain',
+    runCmd: './main'
   }
 }
 

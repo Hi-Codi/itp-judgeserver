@@ -24,6 +24,7 @@ interface CaseResult {
   status: string
   timeMs: number
   memoryKb: number
+  isSample?: boolean
   input?: string
   expected?: string
   actual?: string
@@ -46,7 +47,7 @@ async function docker(
 }
 
 /** 标准 OJ 输出比较：忽略行尾空白与末尾空行 */
-function normalizeOutput(s: string): string {
+export function normalizeOutput(s: string): string {
   return s
     .replace(/\r\n/g, '\n')
     .replace(/[ \t]+$/gm, '')
@@ -55,7 +56,7 @@ function normalizeOutput(s: string): string {
 }
 
 /** 解析 GNU time 的 "Elapsed (wall clock) time" 为毫秒（支持 h:mm:ss / m:ss 两种格式） */
-function parseElapsed(s: string): number {
+export function parseElapsed(s: string): number {
   const parts = s.trim().split(':').map(Number)
   if (parts.length === 3) return parts[0] * 3600000 + parts[1] * 60000 + Math.round(parts[2] * 1000)
   if (parts.length === 2) return parts[0] * 60000 + Math.round(parts[1] * 1000)
@@ -168,12 +169,24 @@ export async function judgeSubmission(opts: {
       maxMemoryKb = Math.max(maxMemoryKb, memoryKb)
 
       if (run.code === 124) {
-        details.push({ caseId: tc.id, status: 'time_limit_exceeded', timeMs, memoryKb })
+        details.push({
+          caseId: tc.id,
+          status: 'time_limit_exceeded',
+          timeMs,
+          memoryKb,
+          isSample: tc.is_sample
+        })
         allPass = false
         break
       }
       if (run.code === 137) {
-        details.push({ caseId: tc.id, status: 'memory_limit_exceeded', timeMs, memoryKb })
+        details.push({
+          caseId: tc.id,
+          status: 'memory_limit_exceeded',
+          timeMs,
+          memoryKb,
+          isSample: tc.is_sample
+        })
         allPass = false
         break
       }
@@ -183,6 +196,7 @@ export async function judgeSubmission(opts: {
           status: 'runtime_error',
           timeMs,
           memoryKb,
+          isSample: tc.is_sample,
           actual: run.stderr.slice(0, 1000),
           detail: run.stderr.slice(0, 1000)
         })
@@ -192,13 +206,20 @@ export async function judgeSubmission(opts: {
 
       const output = await readFile(join(workAbs, 'output.txt'), 'utf8').catch(() => '')
       if (normalizeOutput(output) === normalizeOutput(tc.expected_output)) {
-        details.push({ caseId: tc.id, status: 'accepted', timeMs, memoryKb })
+        details.push({
+          caseId: tc.id,
+          status: 'accepted',
+          timeMs,
+          memoryKb,
+          isSample: tc.is_sample
+        })
       } else {
         details.push({
           caseId: tc.id,
           status: 'wrong_answer',
           timeMs,
           memoryKb,
+          isSample: tc.is_sample,
           input: tc.input.slice(0, 1000),
           expected: tc.expected_output.slice(0, 1000),
           actual: output.slice(0, 1000)

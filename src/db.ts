@@ -20,6 +20,7 @@ export interface TestCase {
   id: number
   input: string
   expected_output: string
+  is_sample: boolean
 }
 
 export interface ProblemLimits {
@@ -60,7 +61,7 @@ export async function getProblemLimits(problemId: number): Promise<ProblemLimits
 
 export async function getTestCases(problemId: number): Promise<TestCase[]> {
   const res = await pool.query(
-    'SELECT id, input, expected_output FROM test_cases WHERE problem_id = $1 ORDER BY sort_order ASC',
+    'SELECT id, input, expected_output, is_sample FROM test_cases WHERE problem_id = $1 ORDER BY sort_order ASC',
     [problemId]
   )
   return res.rows as TestCase[]

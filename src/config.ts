@@ -6,5 +6,6 @@ export const config = {
   judgeImage: process.env.JUDGE_IMAGE ?? 'hicodi-judge',
   workDir: process.env.JUDGE_WORK_DIR ?? './work',
   pollIntervalMs: Number(process.env.POLL_INTERVAL_MS ?? 2000),
-  concurrent: Number(process.env.CONCURRENT ?? 2)
+  concurrent: Number(process.env.CONCURRENT ?? 2),
+  version: process.env.JUDGE_VERSION ?? '1.0.0'
 }

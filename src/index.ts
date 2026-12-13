@@ -7,6 +7,7 @@ import {
   markFailed,
   pickPendingSubmissions,
   pool,
+  touchHeartbeat,
   type PickedSubmission
 } from './db.js'
 import { judgeSubmission } from './runner.js'
@@ -36,10 +37,11 @@ async function processSubmission(picked: PickedSubmission): Promise<void> {
 
 async function mainLoop(): Promise<void> {
   console.log(
-    `[judgeserver] 判题服务已启动 | 镜像: ${config.judgeImage} | 轮询间隔: ${config.pollIntervalMs}ms | 并发: ${config.concurrent}`
+    `[judgeserver] 判题服务已启动 | 版本: ${config.version} | 镜像: ${config.judgeImage} | 轮询间隔: ${config.pollIntervalMs}ms | 并发: ${config.concurrent}`
   )
   while (true) {
     try {
+      await touchHeartbeat(config.version)
       const jobs = await pickPendingSubmissions(config.concurrent)
       if (jobs.length === 0) {
         await sleep(config.pollIntervalMs)

@@ -42,7 +42,9 @@ export async function pickPendingSubmissions(limit: number): Promise<PickedSubmi
        FOR UPDATE SKIP LOCKED
      )
      UPDATE submissions s
-     SET status = 'judging'
+     SET status = 'judging',
+         judging_started_at = now(),
+         judge_attempts = judge_attempts + 1
      FROM picked
      WHERE s.id = picked.id
      RETURNING s.id, s.user_id, s.problem_id, s.language, s.code, s.assignment_id, s.contest_id`,
@@ -79,7 +81,8 @@ export async function finishSubmission(
 ): Promise<void> {
   await pool.query(
     `UPDATE submissions
-     SET status = $2, score = $3, time_used = $4, memory_used = $5, judge_detail = $6
+     SET status = $2, score = $3, time_used = $4, memory_used = $5, judge_detail = $6,
+         judging_started_at = NULL
      WHERE id = $1`,
     [
       submissionId,
@@ -107,8 +110,19 @@ export async function addWrongFavorite(userId: number, problemId: number): Promi
 export async function markFailed(submissionId: number, reason: string): Promise<void> {
   await pool.query(
     `UPDATE submissions
-     SET status = 'runtime_error', score = 0, judge_detail = $2::jsonb
+     SET status = 'runtime_error', score = 0, judge_detail = $2::jsonb,
+         judging_started_at = NULL
      WHERE id = $1`,
     [submissionId, JSON.stringify([{ status: 'judge_error', detail: reason }])]
+  )
+}
+
+/** 写入判题服务心跳与版本，供 CLI/监控读取 */
+export async function touchHeartbeat(version: string): Promise<void> {
+  await pool.query(
+    `INSERT INTO settings(key, value)
+     VALUES ('judge_last_seen_at', now()::text), ('judge_version', $1)
+     ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    [version]
   )
 }

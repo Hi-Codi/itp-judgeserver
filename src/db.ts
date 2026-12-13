@@ -126,3 +126,39 @@ export async function touchHeartbeat(version: string): Promise<void> {
     [version]
   )
 }
+
+/**
+ * 启动前检查数据库 schema 是否已迁移。
+ * 缺表时直接给出可执行的修复提示，避免主循环每 2 秒刷一次 relation does not exist。
+ */
+export async function assertSchemaReady(): Promise<void> {
+  const requiredTables = ['settings', 'submissions', 'problems', 'test_cases', 'users']
+  const tableResult = await pool.query<{ name: string; reg: string | null }>(
+    `SELECT t.name, to_regclass('public.' || t.name)::text AS reg
+     FROM unnest($1::text[]) AS t(name)`,
+    [requiredTables]
+  )
+  const missingTables = tableResult.rows.filter((row) => !row.reg).map((row) => row.name)
+  if (missingTables.length) {
+    throw new Error(
+      `数据库缺少表：${missingTables.join(', ')}。请先在 backend 目录执行 pnpm db:migrate`
+    )
+  }
+
+  const requiredColumns = ['judging_started_at', 'judge_attempts']
+  const columnResult = await pool.query<{ column_name: string }>(
+    `SELECT column_name
+     FROM information_schema.columns
+     WHERE table_schema = 'public'
+       AND table_name = 'submissions'
+       AND column_name = ANY($1::text[])`,
+    [requiredColumns]
+  )
+  const existing = new Set(columnResult.rows.map((row) => row.column_name))
+  const missingColumns = requiredColumns.filter((column) => !existing.has(column))
+  if (missingColumns.length) {
+    throw new Error(
+      `submissions 表缺少列：${missingColumns.join(', ')}。请先在 backend 目录执行 pnpm db:migrate`
+    )
+  }
+}

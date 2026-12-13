@@ -1,6 +1,6 @@
 # 判题沙箱镜像：包含 C++ 编译器与 Python3 运行时
 # 构建命令: docker build -f Dockerfile.judge -t hicodi-judge .
-FROM debian:bookworm-slim
+FROM docker.1ms.run/library/debian:bookworm-slim
 
 # 使用国内 Debian 软件源加速构建（阿里云镜像）
 RUN printf 'Types: deb\nURIs: http://mirrors.aliyun.com/debian\nSuites: bookworm bookworm-updates bookworm-backports\nComponents: main non-free non-free-firmware\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n' > /etc/apt/sources.list.d/debian.sources

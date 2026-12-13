@@ -1,3 +1,6 @@
+import { execFile } from 'node:child_process'
+import { promisify } from 'node:util'
+
 import { config } from './config.js'
 import {
   addWrongFavorite,
@@ -14,6 +17,7 @@ import {
 import { judgeSubmission } from './runner.js'
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+const execFileAsync = promisify(execFile)
 
 async function processSubmission(picked: PickedSubmission): Promise<void> {
   const limits = await getProblemLimits(picked.problem_id)
@@ -89,9 +93,20 @@ function describeError(error: unknown): string {
   return error.name || '未知错误'
 }
 
+async function assertJudgeImage(): Promise<void> {
+  try {
+    await execFileAsync('docker', ['image', 'inspect', config.judgeImage], { timeout: 15_000 })
+  } catch {
+    throw new Error(
+      `判题镜像 ${config.judgeImage} 不存在。请先执行：cd judgeserver && docker build -f Dockerfile.judge -t ${config.judgeImage} .`
+    )
+  }
+}
+
 async function bootstrap(): Promise<void> {
   try {
     await assertSchemaReady()
+    await assertJudgeImage()
     await mainLoop()
   } catch (error) {
     console.error(`[judgeserver] 启动失败：${describeError(error)}`)

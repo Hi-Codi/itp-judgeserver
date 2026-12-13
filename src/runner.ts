@@ -88,6 +88,7 @@ export async function judgeSubmission(opts: {
     if (lang.compileCmd) {
       const compile = await docker([
         'run',
+        '--pull=never',
         '--rm',
         '-v',
         `${workAbs}:/sandbox`,
@@ -138,6 +139,7 @@ export async function judgeSubmission(opts: {
       const statFile = 'stat.txt'
       const run = await docker([
         'run',
+        '--pull=never',
         '--rm',
         '-v',
         `${workAbs}:/sandbox`,
